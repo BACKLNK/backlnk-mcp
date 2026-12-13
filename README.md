@@ -19,10 +19,11 @@
 
 ---
 
-BACKLNK is a remote [Model Context Protocol](https://modelcontextprotocol.io) server. It gives Claude Code, Cursor,
-VS Code and other MCP clients the same evidence-based checks that run on [backlnk.com](https://backlnk.com): meta tags
-and social previews, page structure, structured data, AI crawler access in robots.txt, redirects and headers, sitemaps,
-indexability, hreflang, internal links, duplicate content, images, llms.txt and page speed.
+BACKLNK is a remote [Model Context Protocol](https://modelcontextprotocol.io) server. It gives Claude Code, Cursor (now
+Grok Build), VS Code and other MCP clients the same evidence-based checks that run on [backlnk.com](https://backlnk.com):
+meta tags and social previews, page structure, structured data, AI crawler access in robots.txt, redirects and headers,
+sitemaps, indexability, hreflang, internal links, duplicate content, images, llms.txt, page speed, article quality and
+keyword-to-page match.
 
 Every finding comes with its evidence (the URL, the exact excerpt and where it was found) and a recommendation, most
 important first. Your agent fixes the code, and after you deploy, `verify_fixes` re-runs the same check and tells you
@@ -31,7 +32,7 @@ what is **fixed**, what is **new**, what is **still open** and what **could not 
 | | |
 | --- | --- |
 | **Endpoint** | `https://backlnk.com/mcp` (Streamable HTTP, stateless) |
-| **Authentication** | Free API key: `Authorization: Bearer bk_...` (or `X-API-Key: bk_...`) |
+| **Authentication** | Optional. A free API key gives you your own limits: `Authorization: Bearer bk_...` (or `X-API-Key: bk_...`). Calls without a key share a smaller daily limit |
 | **Price** | Free. 100 checks per key per 24 hours, plus a fair-use hourly limit |
 | **Official MCP Registry** | [`com.backlnk/backlnk`](https://registry.modelcontextprotocol.io/v0/servers?search=com.backlnk) |
 | **Documentation** | [backlnk.com/developers](https://backlnk.com/developers) |
@@ -40,6 +41,8 @@ what is **fixed**, what is **new**, what is **still open** and what **could not 
 > runs at backlnk.com; there is nothing to install.
 
 ## Get a key
+
+The MCP server also answers without a key. A key gives you your own limits, and the REST API needs one to run checks.
 
 1. Open [backlnk.com/developers](https://backlnk.com/developers) and enter your e-mail address.
 2. Click the link in the confirmation e-mail, then press the button on the page it opens.
@@ -55,45 +58,73 @@ Requesting a new key later replaces the old one.
 claude mcp add --transport http backlnk https://backlnk.com/mcp --header "Authorization: Bearer YOUR_KEY"
 ```
 
-### Cursor
+Without a key, leave out `--header` and its value.
 
-Add to `~/.cursor/mcp.json` (all projects) or `.cursor/mcp.json` (one project). See
-[`examples/cursor-mcp.json`](examples/cursor-mcp.json).
+### Cursor (now Grok Build)
+
+Cursor is now called Grok Build; its configuration files keep their names. Save this as `~/.cursor/mcp.json` to use it in
+every project, or as `.cursor/mcp.json` in one project. See [`examples/cursor-mcp.json`](examples/cursor-mcp.json).
 
 ```json
 {
   "mcpServers": {
     "backlnk": {
       "url": "https://backlnk.com/mcp",
-      "headers": { "Authorization": "Bearer YOUR_KEY" }
+      "headers": { "Authorization": "Bearer ${env:BACKLNK_API_KEY}" }
     }
   }
 }
 ```
 
+The file reads your key from an [environment variable](#your-key-as-an-environment-variable).
+
 ### VS Code
 
-Add to `.vscode/mcp.json`. VS Code asks for the key once and stores it securely, so the file can be committed. See
+GitHub Copilot in VS Code reads two files. Save this as `~/.copilot/mcp-config.json` for all your workspaces, or as
+`.mcp.json` at the workspace root to share the setup with your team. See
 [`examples/vscode-mcp.json`](examples/vscode-mcp.json).
 
 ```json
 {
-  "inputs": [{ "type": "promptString", "id": "backlnk-api-key", "description": "BACKLNK API key", "password": true }],
-  "servers": {
+  "mcpServers": {
     "backlnk": {
       "type": "http",
       "url": "https://backlnk.com/mcp",
-      "headers": { "Authorization": "Bearer ${input:backlnk-api-key}" }
+      "headers": { "Authorization": "Bearer ${BACKLNK_API_KEY}" },
+      "tools": ["*"]
     }
   }
 }
 ```
+
+The file reads your key from an [environment variable](#your-key-as-an-environment-variable). Then select Copilot in the
+Session Target dropdown. An older `.vscode/mcp.json` that asks for the key works in Local sessions only, and VS Code will
+remove the Local harness in February 2027.
+
+### Your key as an environment variable
+
+The two files above contain no secret: they read your key from the environment variable `BACKLNK_API_KEY`. Set it on the
+machine that connects to the server, then restart the editor so that it picks up the variable.
+
+macOS and Linux, a line in `~/.zshrc` or `~/.bashrc`:
+
+```bash
+export BACKLNK_API_KEY="YOUR_KEY"
+```
+
+Windows, once in a terminal:
+
+```powershell
+setx BACKLNK_API_KEY "YOUR_KEY"
+```
+
+To connect without a key, leave out the `headers` line.
 
 ### Other clients
 
 Any MCP client that supports remote servers over Streamable HTTP works: point it at `https://backlnk.com/mcp` and send
 the key in the `Authorization` header (`Bearer bk_...`). Clients that can only forward a plain header can use
-`X-API-Key: bk_...` instead.
+`X-API-Key: bk_...` instead. Clients that can't send a header connect without a key.
 
 ## Try it
 
@@ -115,21 +146,23 @@ assess it, BACKLNK says so instead of claiming a fix.
 
 ## Tools
 
-| Tool | What it does | Key |
-| --- | --- | --- |
-| `list_checks` | Lists every check (id, what it looks at, its scope and limits). | yes |
-| `run_checks` | Runs checks on one public URL and waits up to about 40 seconds. Returns per check its state, summary, counts and the issues and warnings to fix, plus audit ids. Default set: `meta-tags`, `page-structure`, `ai-crawler-access`, `redirects-headers`, `entity-schema`. | yes |
-| `get_report` | The compact report of an earlier check. `detail: "actions"` (default) for issues and warnings, `"all"` for every finding. | yes |
-| `verify_fixes` | Re-runs the same check fresh on the same URL and options and returns the comparison with the original run. | yes |
-| `ai_crawler_policy` | Builds robots.txt lines that allow or block AI crawlers from BACKLNK's reviewed crawler list, with what each line does and warnings. Presets: `block-training`, `block-ai`, `allow-all`, or decide per purpose and per crawler. | yes |
-| `usage` | How many checks the key has used and has left today and this hour. | yes |
+| Tool | What it does |
+| --- | --- |
+| `list_checks` | Lists every check (id, what it looks at, its scope and limits). |
+| `run_checks` | Runs checks on one public URL and waits up to about 40 seconds. Returns per check its state, summary, counts and the issues and warnings to fix, plus audit ids. Default set: `meta-tags`, `page-structure`, `ai-crawler-access`, `redirects-headers`, `entity-schema`. |
+| `get_report` | The compact report of an earlier check. `detail: "actions"` (default) for issues and warnings, `"all"` for every finding. |
+| `verify_fixes` | Re-runs the same check fresh on the same URL and options and returns the comparison with the original run. |
+| `ai_crawler_policy` | Builds robots.txt lines that allow or block AI crawlers from BACKLNK's reviewed crawler list, with what each line does and warnings. Presets: `block-training`, `block-ai`, `allow-all`, or decide per purpose and per crawler. |
+| `usage` | How many checks have been used and are left today and this hour: your key's own limits, or without a key the shared one. |
 
-Listing the tools (`tools/list`) works without a key; calling them needs one.
+All tools work without a key. Those calls share a smaller daily limit with every other call from the same app or address;
+with a key you have your own.
 
 **Arguments**
 
 - `run_checks`: `url` (required), `checks` (check ids, optional), `mode` (`Source`, `Rendered` or `Auto`), `fresh`
-  (re-run even if the same check ran very recently).
+  (re-run even if the same check ran very recently), `keyword` (the keyword for `keyword-page-match`, required for that
+  check; `content-grade` uses it as its focus keyphrase).
 - `get_report`: `audit_id` (required), `detail` (`actions` or `all`).
 - `verify_fixes`: `audit_id` (required).
 - `ai_crawler_policy`: `preset`, or `purposes` (allow or block per purpose) and `crawlers` (per token, e.g.
@@ -156,6 +189,8 @@ need action.
 | `duplicate-content` | Duplicate & thin content | Same website, up to 40 pages. |
 | `llms-txt-generate` | llms.txt draft | Reads up to 25 of your pages. |
 | `llms-txt-validate` | llms.txt validation | Checks up to 60 listed links. |
+| `content-grade` | Content grade | One article: the main content of one page, or a pasted draft through the REST API (`content`: HTML, Markdown or plain text, up to 200,000 characters). |
+| `keyword-page-match` | Keyword-to-page match | One website and one keyword (`keyword` in `run_checks`, `options.keyphrase` in the REST API): up to 20 pages from the sitemap or from a crawl of the home page's links. |
 
 The live list is always at [`https://backlnk.com/api/v1/checks`](https://backlnk.com/api/v1/checks). Two website checks that use a
 hosted language model (Answer snippets, Intent & focus) run only on [backlnk.com](https://backlnk.com/tools), not through
@@ -196,15 +231,15 @@ Errors are JSON, `{ "error": { "code", "message" } }`, with the matching HTTP st
 ## Limits and fair use
 
 - 100 checks per key in any 24 hours; results BACKLNK reuses from a very recent identical check are free.
+- Without a key, the MCP calls from the same app or address share a smaller daily limit.
 - A fair-use hourly limit per key, and limits per website so no site is crawled too hard.
 - BACKLNK only checks public pages. Private, local and internal addresses are refused.
 - `GET /api/v1/usage` and the `usage` tool show what is left.
 
 ## Privacy
 
-BACKLNK keeps your e-mail address with your key and deletes it if you ask
-([contact](https://backlnk.com/contact)). Reports are private to the key that ran them and are never published or
-indexed.
+BACKLNK keeps your e-mail address with your key ([privacy](https://backlnk.com/privacy)). Reports made with your key are
+private to it: they are never published or indexed.
 
 ## Support
 

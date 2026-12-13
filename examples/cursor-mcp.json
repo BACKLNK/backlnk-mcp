@@ -2,7 +2,7 @@
   "mcpServers": {
     "backlnk": {
       "url": "https://backlnk.com/mcp",
-      "headers": { "Authorization": "Bearer YOUR_KEY" }
+      "headers": { "Authorization": "Bearer ${env:BACKLNK_API_KEY}" }
     }
   }
 }

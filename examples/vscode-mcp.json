@@ -1,12 +1,10 @@
 {
-  "inputs": [
-    { "type": "promptString", "id": "backlnk-api-key", "description": "BACKLNK API key", "password": true }
-  ],
-  "servers": {
+  "mcpServers": {
     "backlnk": {
       "type": "http",
       "url": "https://backlnk.com/mcp",
-      "headers": { "Authorization": "Bearer ${input:backlnk-api-key}" }
+      "headers": { "Authorization": "Bearer ${BACKLNK_API_KEY}" },
+      "tools": ["*"]
     }
   }
 }
