@@ -3,7 +3,7 @@
   "name": "com.backlnk/backlnk",
   "title": "BACKLNK",
   "description": "Free technical SEO, AEO, LLMO and GEO checks for AI agents: check a page, fix it, verify the fix.",
-  "version": "1.0.3",
+  "version": "1.0.5",
   "websiteUrl": "https://backlnk.com/developers",
   "repository": { "url": "https://github.com/BACKLNK/backlnk-mcp", "source": "github" },
   "icons": [{ "src": "https://backlnk.com/icon.svg", "mimeType": "image/svg+xml", "sizes": ["any"] }],
@@ -14,9 +14,9 @@
       "headers": [
         {
           "name": "Authorization",
-          "description": "Your free BACKLNK API key (bk_...), from https://backlnk.com/developers",
+          "description": "Optional: your free BACKLNK API key (bk_...) from https://backlnk.com/developers, for your own quota. Without it, calls share a daily limit.",
           "value": "Bearer {backlnk_api_key}",
-          "isRequired": true,
+          "isRequired": false,
           "isSecret": true,
           "variables": {
             "backlnk_api_key": {
@@ -29,5 +29,12 @@
         }
       ]
     }
-  ]
+  ],
+  "_meta": {
+    "io.modelcontextprotocol.registry/publisher-provided": {
+      "descriptions": {
+        "en": "Free technical SEO, AEO, LLMO and GEO checks for AI agents: check a page, fix it, verify the fix."
+      }
+    }
+  }
 }
